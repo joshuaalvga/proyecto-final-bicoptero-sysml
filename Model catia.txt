@@ -1,0 +1,227 @@
+package Model {
+    package Bicoptero_x {
+        package Estructura {
+            view Vista_estructura : DS_Views::SymbolicViews::gv;
+            part def Chasis;
+            part def Soporte_motor;
+            part def Mecanismo_inclinacion;
+            part def Servomotor;
+            part def ESC {
+                port entrada_potencia;
+                port senal_mando;
+                port salida_motor;
+            }
+            part def Motor_brushless {
+                port alimentacion;
+                port eje;
+            }
+            part def Helice {
+                port eje;
+            }
+            part def Bateria {
+                port salida_potencia;
+            }
+            part def Regulador_tension {
+                port entrada_potencia;
+                port salida_regulada;
+            }
+            part def ESP32_control;
+            part def Software_control;
+            part def IMU_MPU6050;
+            part def Subsistema_mecanica {
+                port apoyo_propulsion;
+                port apoyo_electronica;
+                port alimentacion_servos;
+                port mando_servos;
+                part chasis : Chasis;
+                part soporte_1 : Soporte_motor;
+                part soporte_2 : Soporte_motor;
+                part mecanismo_1 : Mecanismo_inclinacion;
+                part mecanismo_2 : Mecanismo_inclinacion;
+                part servo_1 : Servomotor;
+                part servo_2 : Servomotor;
+            }
+            part def Subsistema_propulsion {
+                port entrada_potencia;
+                port mando_esc_1;
+                port mando_esc_2;
+                port apoyo_mecanico;
+                part esc_1 : ESC;
+                part esc_2 : ESC;
+                part motor_1 : Motor_brushless;
+                part motor_2 : Motor_brushless;
+                part helice_1 : Helice;
+                part helice_2 : Helice;
+                connection connect esc_1.salida_motor to motor_1.alimentacion;
+                connection connect esc_2.salida_motor to motor_2.alimentacion;
+                connection connect motor_1.eje to helice_1.eje;
+                connection connect motor_2.eje to helice_2.eje;
+            }
+            part def Subsistema_potencia {
+                port salida_motores;
+                port salida_regulada;
+                part bateria : Bateria;
+                part regulador : Regulador_tension;
+                connection connect bateria.salida_potencia to regulador.entrada_potencia;
+            }
+            part def Subsistema_control {
+                port alimentacion;
+                port apoyo_mecanico;
+                port mando_esc_1;
+                port mando_esc_2;
+                port mando_servos;
+                port bus_sensor;
+                port enlace_comunicacion;
+                part esp32 : ESP32_control;
+                part software : Software_control;
+            }
+            part def Subsistema_sensores {
+                port alimentacion;
+                port bus_datos;
+                part imu : IMU_MPU6050;
+            }
+            part def Subsistema_comunicacion {
+                port datos;
+            }
+            part def Bicoptero {
+                view Diagrama_interno_bicoptero : DS_Views::SymbolicViews::iv;
+                part mecanica : Subsistema_mecanica;
+                part propulsion : Subsistema_propulsion {
+                    satisfy Requerimientos::req_propulsion;
+                    satisfy Requerimientos::req_empuje;
+                    satisfy Requerimientos::req_propulsion;
+                    satisfy Requerimientos::req_empuje;
+                }
+                part potencia : Subsistema_potencia;
+                part control : Subsistema_control {
+                    satisfy Requerimientos::req_ordenes;
+                    satisfy Requerimientos::req_bloqueo;
+                    satisfy Requerimientos::req_parada;
+                    satisfy Requerimientos::req_orientacion;
+                    satisfy Requerimientos::req_bloqueo;
+                    satisfy Requerimientos::req_parada;
+                }
+                part sensores : Subsistema_sensores {
+                    satisfy Requerimientos::req_orientacion;
+                    satisfy Requerimientos::req_ordenes;
+                }
+                part comunicacion : Subsistema_comunicacion;
+                part dimensionamiento : Parametrizacion::Dimensionamiento_bicoptero;
+                connection connect potencia.salida_motores to propulsion.entrada_potencia;
+                connection connect potencia.salida_regulada to control.alimentacion;
+                connection connect potencia.salida_regulada to sensores.alimentacion;
+                connection connect potencia.salida_regulada to mecanica.alimentacion_servos;
+                connection connect control.mando_esc_1 to propulsion.mando_esc_1;
+                connection connect control.mando_esc_2 to propulsion.mando_esc_2;
+                connection connect control.mando_servos to mecanica.mando_servos;
+                connection connect sensores.bus_datos to control.bus_sensor;
+                connection connect comunicacion.datos to control.enlace_comunicacion;
+                connection connect mecanica.apoyo_propulsion to propulsion.apoyo_mecanico;
+                connection connect mecanica.apoyo_electronica to control.apoyo_mecanico;
+            }
+        }
+        package Requerimientos {
+            view Vista_requerimientos : DS_Views::SymbolicViews::gv;
+            requirement def <'REQ-B01'> Req_B01_Propulsion {
+                doc /* El bicoptero debe incorporar dos conjuntos de propulsion (motor, helice y ESC) controlables de forma independiente. */
+            }
+            requirement def <'REQ-B02'> Req_B02_Medicion_orientacion {
+                doc /* El sistema debe medir con la IMU las variables necesarias (aceleracion y velocidad angular) para estimar la orientacion. */
+            }
+            requirement def <'REQ-B03'> Req_B03_Ordenes_actuadores {
+                doc /* El controlador debe generar las ordenes para los dos ESC y para los servomecanismos de inclinacion. */
+            }
+            requirement def <'REQ-B04'> Req_B04_Empuje_suficiente {
+                doc /* El empuje total disponible debe superar el peso del bicoptero con un margen definido por el equipo (propuesta: empuje disponible mayor o igual a 1.5 veces el peso). */
+            }
+            requirement def <'REQ-B05'> Req_B05_Bloqueo_seguridad {
+                doc /* El sistema debe impedir la activacion de los propulsores cuando falle una verificacion critica (bateria, sensor de orientacion o condiciones de habilitacion). */
+            }
+            requirement def <'REQ-B06'> Req_B06_Parada_segura {
+                doc /* El sistema debe permitir un procedimiento de parada segura. Los criterios medibles y las pruebas se definiran en una etapa posterior. */
+            }
+            requirement req_propulsion : Req_B01_Propulsion;
+            requirement req_orientacion : Req_B02_Medicion_orientacion;
+            requirement req_ordenes : Req_B03_Ordenes_actuadores;
+            requirement req_empuje : Req_B04_Empuje_suficiente;
+            requirement req_bloqueo : Req_B05_Bloqueo_seguridad;
+            requirement req_parada : Req_B06_Parada_segura;
+        }
+        package Parametrizacion {
+            view Vista_Parametrizacion : DS_Views::SymbolicViews::gv;
+            constraint def Calculo_peso {
+                attribute m : ScalarValues::Real;
+                attribute g : ScalarValues::Real;
+                attribute W : ScalarValues::Real;
+                constraint ecuacion {
+                    W == m * g
+                }
+            }
+            constraint def Equilibrio_vertical {
+                attribute T1 : ScalarValues::Real;
+                attribute T2 : ScalarValues::Real;
+                attribute W : ScalarValues::Real;
+                constraint ecuacion {
+                    T1 + T2 == W
+                }
+            }
+            constraint def Margen_empuje {
+                attribute T_disponible : ScalarValues::Real;
+                attribute W : ScalarValues::Real;
+                attribute margen : ScalarValues::Real;
+                constraint ecuacion {
+                    margen == T_disponible / W - 1
+                }
+            }
+            part def Dimensionamiento_bicoptero {
+                attribute masa_total : ScalarValues::Real;
+                attribute aceleracion_gravedad : ScalarValues::Real = 9.81;
+                attribute peso : ScalarValues::Real;
+                attribute empuje_motor_1 : ScalarValues::Real;
+                attribute empuje_motor_2 : ScalarValues::Real;
+                attribute empuje_disponible : ScalarValues::Real;
+                attribute margen : ScalarValues::Real;
+                constraint calculo_peso : Calculo_peso {}
+                constraint equilibrio : Equilibrio_vertical {}
+                constraint margen_empuje : Margen_empuje {}
+                binding bind calculo_peso.m = masa_total;
+                binding bind calculo_peso.g = aceleracion_gravedad;
+                binding bind calculo_peso.W = peso;
+                binding bind equilibrio.T1 = empuje_motor_1;
+                binding bind equilibrio.T2 = empuje_motor_2;
+                binding bind equilibrio.W = peso;
+                binding bind margen_empuje.T_disponible = empuje_disponible;
+                binding bind margen_empuje.W = peso;
+                binding bind margen_empuje.margen = margen;
+            }
+        }
+        package Comportamientos {
+            view Vista_Comportamientos : DS_Views::SymbolicViews::afv {
+                action 'Operacion Bicoptero' {
+                    action Inicializar_controlador_sensores;
+                    action Verificar_sistema {
+                        doc /* Comprueba bateria, IMU y condiciones de habilitacion. */
+                        out item sistemaListo : ScalarValues::Boolean;
+                    }
+                    action Leer_orientacion;
+                    action Calcular_accion_control;
+                    action Actualizar_motores_servos;
+                    action Supervisar_operacion;
+                    action Bloquear_activacion;
+                    action Notificar_falla_parada_segura;
+                    first Verificar_sistema if Verificar_sistema.sistemaListo then Leer_orientacion;
+                    first Verificar_sistema if not Verificar_sistema.sistemaListo then Bloquear_activacion;
+                    first Inicializar_controlador_sensores then Verificar_sistema;
+                    first Leer_orientacion then Calcular_accion_control;
+                    first Calcular_accion_control then Actualizar_motores_servos;
+                    first Actualizar_motores_servos then Supervisar_operacion;
+                    first Bloquear_activacion then Notificar_falla_parada_segura;
+                    first Supervisar_operacion then done;
+                    first Notificar_falla_parada_segura then done;
+                    first start then Inicializar_controlador_sensores;
+                }
+            }
+        }
+        view Vista_Paquetes : DS_Views::SymbolicViews::gv;
+    }
+}
